@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >
+          cmake -B build
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DCMAKE_BUILD_TYPE=Debug
+          -DFIRMCORE_SANITIZE=ON
+      - name: Build (warnings as errors, includes -fno-exceptions check)
+        run: cmake --build build -j
+      - name: Unit tests (ASan + UBSan)
+        run: ctest --test-dir build --output-on-failure
+      - name: Run telemetry demo
+        run: ./build/examples/telemetry_demo
+      - name: Benchmark smoke run
+        run: ./build/bench/firmcore_bench --smoke
+
+  fuzz-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure fuzzers
+        run: >
+          cmake -B build
+          -DCMAKE_CXX_COMPILER=clang++
+          -DFIRMCORE_FUZZ=ON
+          -DFIRMCORE_BUILD_BENCH=OFF
+      - name: Build fuzzers
+        run: cmake --build build -j
+      - name: Fuzz COBS (30 s)
+        run: ./build/fuzz/fuzz_cobs -max_total_time=30 -print_final_stats=1
+      - name: Fuzz deframer (30 s)
+        run: ./build/fuzz/fuzz_deframer -max_total_time=30 -print_final_stats=1
+
+  arm-code-size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Cross-compile and report
+        run: ./tools/size_report.sh && cat docs/SIZE_REPORT.md
