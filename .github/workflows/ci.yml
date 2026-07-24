@@ -53,4 +53,4 @@ jobs:
       - name: Install ARM toolchain
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
       - name: Cross-compile and report
-        run: ./tools/size_report.sh && cat docs/SIZE_REPORT.md
+        run: bash tools/size_report.sh && cat docs/SIZE_REPORT.md
